@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Harmony - Music Player</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body {
+            font-family: 'Poppins', sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            color: #fff;
+            min-height: 100vh;
+        }
+        
+        .playlist-item:hover, .song-item:hover {
+            background-color: rgba(255, 255, 255, 0.1);
+        }
+        
+        .active-playlist {
+            background-color: rgba(79, 70, 229, 0.3);
+            border-left: 4px solid #4f46e5;
+        }
+        
+        .active-song {
+            background-color: rgba(79, 70, 229, 0.2);
+        }
+        
+        .progress-bar {
+            cursor: pointer;
+            height: 5px;
+            background-color: rgba(255, 255, 255, 0.2);
+            border-radius: 5px;
+            overflow: hidden;
+        }
+        
+        .progress {
+            height: 100%;
+            background-color: #4f46e5;
+            border-radius: 5px;
+            transition: width 0.1s linear;
+        }
+        
+        .volume-slider {
+            -webkit-appearance: none;
+            height: 5px;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 5px;
+            background-image: linear-gradient(#4f46e5, #4f46e5);
+            background-size: 70% 100%;
+            background-repeat: no-repeat;
+        }
+        
+        .volume-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 12px;
+            width: 12px;
+            border-radius: 50%;
+            background: #ffffff;
+            cursor: pointer;
+            box-shadow: 0 0 2px 0 #555;
+        }
+        
+        .volume-slider::-webkit-slider-runnable-track {
+            -webkit-appearance: none;
+            box-shadow: none;
+            border: none;
+            background: transparent;
+        }
+        
+        @keyframes pulse {
+            0% {
+                transform: scale(1);
+            }
+            50% {
+                transform: scale(1.05);
+            }
+            100% {
+                transform: scale(1);
+            }
+        }
+        
+        .pulse {
+            animation: pulse 2s infinite;
+        }
+        
+        .modal {
+            background-color: rgba(0, 0, 0, 0.5);
+        }
+        
+        .dropdown-content {
+            background-color: #1e293b;
+            border: 1px solid #334155;
+        }
+        
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        
+        ::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.05);
+        }
+        
+        ::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 3px;
+        }
+        
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(255, 255, 255, 0.3);
+        }
+        
+        .genre-pill {
+            transition: all 0.3s ease;
+        }
+        
+        .genre-pill:hover {
+            transform: translateY(-2px);
+        }
+        
+        .genre-pill.active {
+            background-color: #4f46e5;
+            color: white;
+        }
+    </style>
+</head>
+<body>
+    <div class="flex flex-col h-screen">
+        <!-- Header -->
+        <header class="bg-[#0f172a] p-4 shadow-md">
+            <div class="container mx-auto flex justify-between items-center">
+                <div class="flex items-center">
+                    <div class="text-indigo-500 mr-2">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3" />
+                        </svg>
+                    </div>
+                    <h1 class="text-2xl font-bold bg-gradient-to-r from-indigo-400 to-purple-500 bg-clip-text text-transparent">Harmony</h1>
+                </div>
+                <div class="relative w-1/3">
+                    <input type="text" id="search-input" placeholder="Search songs, artists, genres..." 
+                           class="w-full py-2 px-4 pl-10 rounded-full bg-[#1e293b] border border-gray-700 focus:outline-none focus:border-indigo-500 text-gray-200">
+                    <div class="absolute left-3 top-2.5 text-gray-400">
+                        <i class="fas fa-search"></i>
+                    </div>
+                </div>
+                <div>
+                    <button class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-full transition duration-300 flex items-center">
+                        <i class="fas fa-user mr-2"></i> Profile
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <div class="flex flex-1 overflow-hidden">
+            <!-- Sidebar -->
+            <div class="w-64 bg-[#0f172a] p-4 flex flex-col border-r border-gray-800">
+                <!-- Playlists Section -->
+                <div class="mb-6">
+                    <div class="flex justify-between items-center mb-4">
+                        <h2 class="text-lg font-semibold text-gray-200">Your Playlists</h2>
+                        <button id="create-playlist-btn" class="text-indigo-400 hover:text-indigo-300 transition">
+                            <i class="fas fa-plus"></i>
+                        </button>
+                    </div>
+                    <div id="playlists-container" class="space-y-1 max-h-60 overflow-y-auto">
+                        <!-- Playlists will be added here -->
+                    </div>
+                </div>
+                
+                <!-- Genres Section -->
+                <div>
+                    <h2 class="text-lg font-semibold text-gray-200 mb-4">Genres</h2>
+                    <div class="flex flex-wrap gap-2" id="genres-container">
+                        <!-- Genres will be added here -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Main Content Area -->
+            <div class="flex-1 flex flex-col overflow-hidden">
+                <!-- Current View Header -->
+                <div class="p-6 bg-[#111827]">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <h2 id="current-view-title" class="text-2xl font-bold text-white mb-1">All Songs</h2>
+                            <p id="current-view-description" class="text-gray-400 text-sm">Browse all your favorite tracks</p>
+                        </div>
+                        <div class="flex space-x-2">
+                            <button id="sort-button" class="bg-[#1e293b] hover:bg-[#2d3748] text-gray-300 px-4 py-2 rounded-md transition flex items-center">
+                                <i class="fas fa-sort mr-2"></i> Sort
+                            </button>
+                            <div class="relative inline-block" id="sort-dropdown-container">
+                                <div id="sort-dropdown" class="hidden absolute right-0 mt-2 w-48 dropdown-content rounded-md shadow-lg z-10">
+                                    <div class="py-1">
+                                        <a href="#" class="sort-option block px-4 py-2 text-sm text-gray-300 hover:bg-gray-700" data-sort="title">Title (A-Z)</a>
+                                        <a href="#" class="sort-option block px-4 py-2 text-sm text-gray-300 hover:bg-gray-700" data-sort="artist">Artist (A-Z)</a>
+                                        <a href="#" class="sort-option block px-4 py-2 text-sm text-gray-300 hover:bg-gray-700" data-sort="recent">Recently Added</a>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Songs List -->
+                <div class="flex-1 overflow-y-auto p-6 bg-[#111827] bg-opacity-70">
+                    <div id="songs-container" class="space-y-2">
+                        <!-- Songs will be added here -->
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Player Bar -->
+        <div class="bg-[#0f172a] border-t border-gray-800 p-4">
+            <div class="container mx-auto flex items-center justify-between">
+                <!-- Currently Playing -->
+                <div class="flex items-center w-1/4">
+                    <div id="current-album-art" class="w-12 h-12 rounded-md bg-gray-700 mr-3 overflow-hidden flex items-center justify-center">
+                        <i class="fas fa-music text-gray-500"></i>
+                    </div>
+                    <div>
+                        <h3 id="current-song-title" class="text-sm font-medium text-white">Select a song</h3>
+                        <p id="current-song-artist" class="text-xs text-gray-400">-</p>
+                    </div>
+                </div>
+                
+                <!-- Player Controls -->
+                <div class="w-2/4 flex flex-col items-center">
+                    <div class="flex items-center space-x-4 mb-2">
+                        <button id="shuffle-btn" class="text-gray-400 hover:text-white transition">
+                            <i class="fas fa-random"></i>
+                        </button>
+                        <button id="prev-btn" class="text-gray-400 hover:text-white transition">
+                            <i class="fas fa-step-backward"></i>
+                        </button>
+                        <button id="play-pause-btn" class="bg-indigo-600 hover:bg-indigo-700 text-white rounded-full w-10 h-10 flex items-center justify-center transition">
+                            <i class="fas fa-play"></i>
+                        </button>
+                        <button id="next-btn" class="text-gray-400 hover:text-white transition">
+                            <i class="fas fa-step-forward"></i>
+                        </button>
+                        <button id="repeat-btn" class="text-gray-400 hover:text-white transition">
+                            <i class="fas fa-redo"></i>
+                        </button>
+                    </div>
+                    <div class="w-full flex items-center">
+                        <span id="current-time" class="text-xs text-gray-400 w-10">0:00</span>
+                        <div class="flex-1 mx-2">
+                            <div class="progress-bar">
+                                <div class="progress" style="width: 0%"></div>
+                            </div>
+                        </div>
+                        <span id="total-time" class="text-xs text-gray-400 w-10">0:00</span>
+                    </div>
+                </div>
+                
+                <!-- Volume Control -->
+                <div class="w-1/4 flex justify-end items-center">
+                    <button id="volume-btn" class="text-gray-400 hover:text-white mr-2">
+                        <i class="fas fa-volume-up"></i>
+                    </button>
+                    <input type="range" id="volume-slider" class="volume-slider w-24" min="0" max="100" value="70">
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Create Playlist Modal -->
+    <div id="create-playlist-modal" class="modal fixed inset-0 flex items-center justify-center z-50 hidden">
+        <div class="modal-overlay absolute inset-0"></div>
+        <div class="modal-container bg-[#1e293b] w-96 mx-auto rounded-lg shadow-lg z-50 overflow-y-auto">
+            <div class="modal-content py-4 text-left px-6">
+                <div class="flex justify-between items-center pb-3">
+                    <p class="text-xl font-bold text-white">Create New Playlist</p>
+                    <button id="close-modal-btn" class="modal-close text-gray-400 hover:text-gray-200">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+                <div class="my-4">
+                    <label class="block text-gray-300 text-sm font-medium mb-2" for="playlist-name">
+                        Playlist Name
+                    </label>
+                    <input id="playlist-name" type="text" class="w-full px-3 py-2 bg-[#0f172a] text-white rounded-md border border-gray-700 focus:outline-none focus:border-indigo-500" placeholder="My Awesome Playlist">
+                </div>
+                <div class="flex justify-end pt-2">
+                    <button id="cancel-playlist-btn" class="px-4 py-2 bg-transparent text-gray-400 hover:text-gray-200 mr-2">
+                        Cancel
+                    </button>
+                    <button id="save-playlist-btn" class="px-4 py-2 bg-indigo-600 text-white rounded-md hover:bg-indigo-700 transition">
+                        Create
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Edit Playlist Modal -->
+    <div id="edit-playlist-modal" class="modal fixed inset-0 flex items-center justify-center z-50 hidden">
+        <div class="modal-overlay absolute inset-0"></div>
+        <div class="modal-container bg-[#1e293b] w-96 mx-auto rounded-lg shadow-lg z-50 overflow-y-auto">
+            <div class="modal-content py-4 text-left px-6">
+                <div class="flex justify-between items-center pb-3">
+                    <p class="text-xl font-bold text-white">Edit Playlist</p>
+                    <button id="close-edit-modal-btn" class="modal-close text-gray-400 hover:text-gray-200">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+                <div class="my-4">
+                    <label class="block text-gray-300 text-sm font-medium mb-2" for="edit-playlist-name">
+                        Playlist Name
+                    </label>
+                    <input id="edit-playlist-name" type="text" class="w-full px-3 py-2 bg-[#0f172a] text-white rounded-md border border-gray-700 focus:outline-none focus:border-indigo-500" placeholder="My Awesome Playlist">
+                    <input type="hidden" id="edit-playlist-id">
+                </div>
+                <div class="flex justify-end pt-2">
+                    <button id="delete-playlist-btn" class="px-4 py-2 bg-red-600 text-white rounded-md hover:bg-red-700 transition mr-auto">
+                        Delete
+                    </button>
+                    <button id="cancel-edit-btn" class="px-4 py-2 bg-transparent text-gray-400 hover:text-gray-200 mr-2">
+                        Cancel
+                    </button>
+                    <button id="update-playlist-btn" class="px-4 py-2 bg-indigo-600 text-white rounded-md hover:bg-indigo-700 transition">
+                        Update
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            // Sample data
+            const sampleSongs = [
+                { id: 1, title: "Blinding Lights", artist: "The Weeknd", album: "After Hours", duration: 203, genre: "Pop", albumArt: createAlbumArtSVG("#e74c3c", "BL") },
+                { id: 2, title: "Bohemian Rhapsody", artist: "Queen", album: "A Night at the Opera", duration: 354, genre: "Rock", albumArt: createAlbumArtSVG("#3498db", "BR") },
+                { id: 3, title: "Shape of You", artist: "Ed Sheeran", album: "÷", duration: 233, genre: "Pop", albumArt: createAlbumArtSVG("#2ecc71", "SY") },
+                { id: 4, title: "Moonlight Sonata", artist: "Beethoven", album: "Classical Collection", duration: 376, genre: "Classical", albumArt: createAlbumArtSVG("#9b59b6", "MS") },
+                { id: 5, title: "Sicko Mode", artist: "Travis Scott", album: "Astroworld", duration: 312, genre: "Hip Hop", albumArt: createAlbumArtSVG("#f39c12", "SM") },
+                { id: 6, title: "Billie Jean", artist: "Michael Jackson", album: "Thriller", duration: 294, genre: "Pop", albumArt: createAlbumArtSVG("#1abc9c", "BJ") },
+                { id: 7, title: "Stairway to Heaven", artist: "Led Zeppelin", album: "Led Zeppelin IV", duration: 482, genre: "Rock", albumArt: createAlbumArtSVG("#d35400", "SH") },
+                { id: 8, title: "Symphony No. 5", artist: "Beethoven", album: "Classical Masterpieces", duration: 425, genre: "Classical", albumArt: createAlbumArtSVG("#8e44ad", "S5") },
+                { id: 9, title: "Hotline Bling", artist: "Drake", album: "Views", duration: 267, genre: "Hip Hop", albumArt: createAlbumArtSVG("#2980b9", "HB") },
+                { id: 10, title: "Bad Guy", artist: "Billie Eilish", album: "When We All Fall Asleep", duration: 194, genre: "Pop", albumArt: createAlbumArtSVG("#27ae60", "BG") }
+            ];
+
+            let playlists = [
+                { id: 1, name: "Favorites", songs: [1, 3, 6, 10] },
+                { id: 2, name: "Workout Mix", songs: [1, 5, 9] },
+                { id: 3, name: "Relaxing", songs: [4, 7, 8] }
+            ];
+
+            const genres = ["All", "Pop", "Rock", "Classical", "Hip Hop"];
+            
+            // App state
+            let currentPlaylist = null;
+            let currentSong = null;
+            let isPlaying = false;
+            let shuffle = false;
+            let repeat = false;
+            let filteredSongs = [...sampleSongs];
+            let currentGenre = "All";
+            let audio = null;
+            let playQueue = [];
+            let currentQueueIndex = -1;
+            
+            // DOM elements
+            const playlistsContainer = document.getElementById('playlists-container');
+            const songsContainer = document.getElementById('songs-container');
+            const genresContainer = document.getElementById('genres-container');
+            const currentViewTitle = document.getElementById('current-view-title');
+            const currentViewDescription = document.getElementById('current-view-description');
+            const currentSongTitle = document.getElementById('current-song-title');
+            const currentSongArtist = document.getElementById('current-song-artist');
+            const currentAlbumArt = document.getElementById('current-album-art');
+            const playPauseBtn = document.getElementById('play-pause-btn');
+            const prevBtn = document.getElementById('prev-btn');
+            const nextBtn = document.getElementById('next-btn');
+            const shuffleBtn = document.getElementById('shuffle-btn');
+            const repeatBtn = document.getElementById('repeat-btn');
+            const volumeBtn = document.getElementById('volume-btn');
+            const volumeSlider = document.getElementById('volume-slider');
+            const progressBar = document.querySelector('.progress');
+            const currentTimeEl = document.getElementById('current-time');
+            const totalTimeEl = document.getElementById('total-time');
+            const searchInput = document.getElementById('search-input');
+            const sortButton = document.getElementById('sort-button');
+            const sortDropdown = document.getElementById('sort-dropdown');
+            const createPlaylistBtn = document.getElementById('create-playlist-btn');
+            const createPlaylistModal = document.getElementById('create-playlist-modal');
+            const closeModalBtn = document.getElementById('close-modal-btn');
